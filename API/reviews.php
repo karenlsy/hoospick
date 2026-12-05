@@ -165,7 +165,7 @@ try {
                 AND r.menu_item_ID = m.menu_item_ID
             JOIN Review v
                 ON r.eatery_ID = v.eatery_ID
-                AND r.reviewer = v.reviewer;
+                AND r.reviewer = v.reviewer";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$reviewer]);
