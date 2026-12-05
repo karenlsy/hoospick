@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/auth_helper.php';
 
 header('Content-Type: application/json');
 session_start();
@@ -16,7 +17,7 @@ $password = $data['password'] ?? '';
 
 if (
     !preg_match('/^[a-zA-Z0-9_]{1,50}$/', $username) ||
-    strlen($password) < 8 ||
+    $password === '' ||
     strlen($password) > 72
 ) {
     http_response_code(400);
@@ -27,7 +28,6 @@ if (
 }
 
 try {
-
     $stmt = $pdo->prepare(
         "SELECT * FROM Account
         WHERE username = ?"
@@ -44,20 +44,20 @@ try {
 
         exit;
     }
-      
+
+    $user = getUserPayload($pdo, $account['username']);
+
     session_regenerate_id(true);
-    $_SESSION['username'] = $username;
+    $_SESSION['username'] = $account['username'];
+    $_SESSION['displayname'] = $account['displayname'];
+    $_SESSION['is_owner'] = $user['is_owner'] ?? false;
 
     echo json_encode([
         'success' => true,
-        'user' => [
-            'username' => $account['username'],
-            'displayname' => $account['displayname'],
-        ]
+        'user' => $user,
     ]);
 
 } catch (Throwable $e) {
-
     error_log($e->getMessage());
 
     http_response_code(500);

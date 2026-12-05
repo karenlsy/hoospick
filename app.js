@@ -21,6 +21,7 @@ const read = (k, d) => {
   },
   save = (k, v) => localStorage.setItem('hooeats.' + k, JSON.stringify(v));
 let eateries = [],
+    leaderboard = [],
     accounts = read('accounts', []),
     reviews = [],
     user = sessionStorage.getItem('hooeats.user') || '';
@@ -31,12 +32,17 @@ const current = () => accounts.find((a) => a.username === user),
   rv = (id) => reviews.filter((r) => r.eatery_ID === id),
   avg = (id) => {
     const a = rv(id);
-    return a.length ? a.reduce((s, r) => s + r.rating, 0) / a.length : null;
+    if (a.length) return a.reduce((s, r) => s + r.rating, 0) / a.length;
+    const e = byId(id);
+    return e && e.avg_rating !== null && e.avg_rating !== undefined ? e.avg_rating : null;
   },
-  rating = (id) =>
-    avg(id) === null
+  rating = (id, eateryObj = null) => {
+    const a = eateryObj && eateryObj.avg_rating !== undefined ? eateryObj.avg_rating : avg(id);
+    const cnt = eateryObj && eateryObj.review_count !== undefined ? eateryObj.review_count : rv(id).length;
+    return a === null
       ? 'Not yet rated'
-      : `★ ${avg(id).toFixed(1)} · ${rv(id).length} ${rv(id).length === 1 ? 'review' : 'reviews'}`,
+      : `★ ${Number(a).toFixed(1)} · ${cnt} ${cnt === 1 ? 'review' : 'reviews'}`;
+  },
   money = (n) => '$'.repeat(n),
   options = (a, v) =>
     a
@@ -56,26 +62,17 @@ function card(e, rank) {
       ${rank ? '' : `<p class="muted">${esc(e.hours_of_operation)}${e.ways.length ? ` · ${esc(e.ways.join(', '))}` : ''}</p>`}
     </div>
     <div class="card-meta">
-      <p class="stars">${rating(e.eatery_ID)}</p>
+      <p class="stars">${rating(e.eatery_ID, e)}</p>
       <p class="muted">${esc(e.type_of_cuisine)} · ${money(e.price_level)} · ${e.distance_from_rotunda} mi</p>
     </div>
   </a>`;
 }
 
 function home() {
-  const top = eateries
-    .filter((e) => avg(e.eatery_ID) !== null)
-    .sort(
-      (a, b) =>
-        avg(b.eatery_ID) - avg(a.eatery_ID) ||
-        rv(b.eatery_ID).length - rv(a.eatery_ID).length,
-    )
-    .slice(0, 3);
-
   explore(`<section class="landing" aria-labelledby="home-title">
     <h1 id="home-title">Where Hoos eat<span>.</span></h1>
     <p>Find restaurants near UVA and see what students recommend.</p>
-  </section>`, top);
+  </section>`, leaderboard);
 }
 
 function explore(intro = '', top = []) {
@@ -129,101 +126,88 @@ function explore(intro = '', top = []) {
 
   let currentPage = 1;
   const pageSize = 20;
-  
-  function update() {
-    let q = $('#search').value.toLowerCase(),
-      c = $('#cuisine').value,
-      p = +$('#price').value,
-      d = $('#distance').value,
-      m = +$('#minrating').value,
-      w = $('#way').value,
-      s = $('#sort').value;
-    let a = eateries.filter(
-      (e) =>
-        [
-          e.name,
-          e.type_of_cuisine,
-          e.street_address,
-          e.hours_of_operation,
-          e.phone,
-          ...e.ways,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(q) &&
-        (c === 'All' || e.type_of_cuisine === c) &&
-        e.price_level <= p &&
-        (!d || e.distance_from_rotunda <= +d) &&
-        (!m || (avg(e.eatery_ID) ?? 0) >= m) &&
-        (w === 'Any' || e.ways.includes(w)),
-    );
-    const compare = {
-      rating: (a, b) => (avg(b.eatery_ID) ?? -1) - (avg(a.eatery_ID) ?? -1),
-      ratingAsc: (a, b) => (avg(a.eatery_ID) ?? 6) - (avg(b.eatery_ID) ?? 6),
-      distance: (a, b) => a.distance_from_rotunda - b.distance_from_rotunda,
-      distanceDesc: (a, b) => b.distance_from_rotunda - a.distance_from_rotunda,
-      price: (a, b) => a.price_level - b.price_level,
-      priceDesc: (a, b) => b.price_level - a.price_level,
-      name: (a, b) => a.name.localeCompare(b.name),
-    };
-    
-a.sort(compare[s]);
+  let filtered = eateries.slice();
+  let reqCounter = 0;
+  let timer = null;
 
-const totalPages = Math.max(1, Math.ceil(a.length / pageSize));
+  function drawPage() {
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    currentPage = Math.min(currentPage, totalPages);
+    const start = (currentPage - 1) * pageSize;
+    const end = start + pageSize;
+    const pageEateries = filtered.slice(start, end);
 
-currentPage = Math.min(currentPage, totalPages);
+    $('#count').textContent = filtered.length
+      ? `Showing ${start + 1}–${Math.min(end, filtered.length)} of ${filtered.length} eateries`
+      : '0 eateries';
 
-const start = (currentPage - 1) * pageSize;
-const end = start + pageSize;
+    $('#results').innerHTML = pageEateries.length
+      ? pageEateries.map((eatery) => card(eatery)).join('')
+      : '<p class="empty">No matching eateries.</p>';
 
-const pageEateries = a.slice(start, end);
+    $('#pagination').innerHTML = totalPages > 1 ? `
+      <button type="button" id="prevPage"
+        ${currentPage === 1 ? 'disabled' : ''}>
+        Previous
+      </button>
 
-$('#count').textContent = a.length
-  ? `Showing ${start + 1}–${Math.min(end, a.length)} of ${a.length} eateries`
-  : '0 eateries';
+      <span>Page ${currentPage} of ${totalPages}</span>
 
-$('#results').innerHTML = pageEateries.length
-  ? pageEateries.map((eatery) => card(eatery)).join('')
-  : '<p class="empty">No matching eateries.</p>';
+      <button type="button" id="nextPage"
+        ${currentPage === totalPages ? 'disabled' : ''}>
+        Next
+      </button>
+    ` : '';
 
-$('#pagination').innerHTML = totalPages > 1 ? `
-  <button type="button" id="prevPage"
-    ${currentPage === 1 ? 'disabled' : ''}>
-    Previous
-  </button>
-
-  <span>Page ${currentPage} of ${totalPages}</span>
-
-  <button type="button" id="nextPage"
-    ${currentPage === totalPages ? 'disabled' : ''}>
-    Next
-  </button>
-` : '';
-
-if (totalPages > 1) {
-  $('#prevPage').onclick = () => {
-    currentPage--;
-    update();
-  };
-
-  $('#nextPage').onclick = () => {
-    currentPage++;
-    update();
-  };
-}
-
+    if (totalPages > 1) {
+      $('#prevPage').onclick = () => {
+        currentPage--;
+        drawPage();
+      };
+      $('#nextPage').onclick = () => {
+        currentPage++;
+        drawPage();
+      };
+    }
   }
+
+  async function update() {
+    const id = ++reqCounter;
+    const params = new URLSearchParams({
+      search: $('#search').value.trim(),
+      cuisine: $('#cuisine').value,
+      price: $('#price').value,
+      distance: $('#distance').value,
+      minrating: $('#minrating').value,
+      way: $('#way').value,
+      sort: $('#sort').value,
+    });
+
+    try {
+      const res = await fetch(`./API/eateries.php?${params.toString()}`);
+      if (!res.ok) throw new Error('Filter query failed');
+      const rows = await res.json();
+      if (id !== reqCounter) return;
+      filtered = rows;
+      drawPage();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
   const controls = $('#directory-controls');
-  controls.addEventListener('input', () => {
-  currentPage = 1;
-  update();
+  controls.addEventListener('input', (ev) => {
+    currentPage = 1;
+    clearTimeout(timer);
+    const delay = ev.target.tagName === 'INPUT' ? 180 : 0;
+    timer = setTimeout(update, delay);
   });
   controls.addEventListener('submit', (event) => event.preventDefault());
   controls.addEventListener('reset', () => {
-  currentPage = 1;
-  queueMicrotask(update);
+    currentPage = 1;
+    queueMicrotask(update);
   });
-  update();
+  drawPage();
 }
 function reviewMarkup(r) {
   return `<article class="review"><div class="row"><strong>${esc(r.anonymity ? 'Anonymous' : r.reviewer)}</strong><span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span><span class="muted">${esc(r.date)}</span></div><p>${esc(r.comments)}</p>${r.items?.length ? `<p class="muted">Recommended: ${r.items.map(esc).join(', ')}</p>` : ''}</article>`;
@@ -349,8 +333,12 @@ function reviewForm(e, mine) {
       return;
   }
       
-  //update reviews list display w/ new review
-  const reviewResponse = await fetch('./API/reviews.php', {cache: 'no-store'});
+  //update reviews + eatery ratings + leaderboard after saving
+  const [reviewResponse, eateryRes, lbRes] = await Promise.all([
+    fetch('./API/reviews.php', {cache: 'no-store'}),
+    fetch('./API/eateries.php', {cache: 'no-store'}),
+    fetch('./API/eateries.php?leaderboard=1', {cache: 'no-store'}),
+  ]);
   if (!reviewResponse.ok) {
       $('#reviewError').textContent =
       'Could not load reviews.';;
@@ -358,6 +346,8 @@ function reviewForm(e, mine) {
   }
 
   reviews = await reviewResponse.json();
+  if (eateryRes.ok) eateries = await eateryRes.json();
+  if (lbRes.ok) leaderboard = await lbRes.json();
       
     modal.close();
     render();
@@ -398,8 +388,9 @@ function auth(register = false, owner = false) {
         '<label>business email<input name="email" type="email" required placeholder="email"></label>'
         : 
         `<label>UVA email<input name="email" type="email" required placeholder="email@virginia.edu"></label>
-        <label>computing id<input name="computing_id" required placeholder="computing id"></label>`
-      }`
+        <label>computing id<input name="computing_id" placeholder="computing id (optional)"></label>`
+      }
+      <label>phone<input name="phone" type="tel" maxlength="20" placeholder="phone (optional)"></label>`
       : 
       ''}
     <p class="error" id="authError"></p>
@@ -426,33 +417,25 @@ function auth(register = false, owner = false) {
       
     // registering
     if (register) {
-
-      // registering as owner
-      if (owner) {
-      $('#authError').textContent =
-        'to implement';
-      return;
-      }
-
-      // registering as customer
-      else if (!owner) {
-      // get account info from form and send to register.php
       response = await fetch('./API/register.php', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
+          account_type: owner ? 'owner' : 'customer',
           username: f.get('username').toLowerCase(),
           password: f.get('password'),
           first_name: f.get('first_name'),
+          middle_name: f.get('middle_name') || '',
           last_name: f.get('last_name'),
           displayname: f.get('displayname'),
+          computing_id: f.get('computing_id') || '',
+          phone: f.get('phone') || '',
           email: f.get('email')
         })
       });
     }
-  }
       
   // else fetch data from form to send to login.php
   else {
@@ -482,6 +465,7 @@ function auth(register = false, owner = false) {
   );
   accounts.push(data.user);
   user = data.user.username;
+  sessionStorage.setItem('hooeats.user', user);
 
   modal.close();
   render();
@@ -525,7 +509,12 @@ function profile() {
   };
   $('#logout').onclick = logout;
 }
-function logout() {
+async function logout() {
+  try {
+    await fetch('./API/logout.php', { method: 'POST' });
+  } catch (err) {
+    console.error(err);
+  }
   user = '';
   sessionStorage.removeItem('hooeats.user');
   location.hash = 'home';
@@ -536,8 +525,13 @@ function owner() {
   let a = current();
   if (!a) {
     app.innerHTML =
-      '<div class="panel"><h2>Manage eateries</h2><p>Sign in to access the demo owner tools.</p><button id="signin">Sign in</button></div>';
+      '<div class="panel"><h2>Manage eateries</h2><p>Sign in to access the owner tools.</p><button id="signin">Sign in</button></div>';
     $('#signin').onclick = () => auth();
+    return;
+  }
+  if (!a.is_owner) {
+    app.innerHTML =
+      '<div class="panel"><h2>Manage eateries</h2><p>Only restaurant owner accounts can manage eateries.</p></div>';
     return;
   }
   let managed = eateries.filter((e) => a.managed.includes(e.eatery_ID));
@@ -622,9 +616,11 @@ window.addEventListener('hashchange', () => {
 
 async function initialize() {
   try {
-    const [eateryResponse, reviewResponse] = await Promise.all([
+    const [eateryResponse, lbResponse, reviewResponse, meResponse] = await Promise.all([
       fetch('./API/eateries.php'),
-      fetch('./API/reviews.php')
+      fetch('./API/eateries.php?leaderboard=1'),
+      fetch('./API/reviews.php'),
+      fetch('./API/me.php', { cache: 'no-store' })
     ]);
 
     if (!eateryResponse.ok || !reviewResponse.ok) {
@@ -632,7 +628,21 @@ async function initialize() {
     }
 
     eateries = await eateryResponse.json();
+    leaderboard = lbResponse.ok ? await lbResponse.json() : [];
     reviews = await reviewResponse.json();
+
+    if (meResponse.ok) {
+      const meData = await meResponse.json();
+      if (meData.user) {
+        accounts = accounts.filter((a) => a.username !== meData.user.username);
+        accounts.push(meData.user);
+        user = meData.user.username;
+        sessionStorage.setItem('hooeats.user', user);
+      } else {
+        user = '';
+        sessionStorage.removeItem('hooeats.user');
+      }
+    }
 
     render();
 

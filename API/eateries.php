@@ -4,79 +4,106 @@ require_once __DIR__ . '/db.php';
 header('Content-Type: application/json; charset=utf-8');
 
 try {
-    // Get user input
-    $search = trim($_GET['search'] ?? '');
-    $cuisine = $_GET['cuisine'] ?? 'All';
-    $price = (int)($_GET['price'] ?? 4);
-    $distance = $_GET['distance'] ?? '';
-    $minrating = (float)($_GET['minrating'] ?? 0);
-    $way = $_GET['way'] ?? 'Any';
-    $sort = $_GET['sort'] ?? 'rating';
+    // top 3 leaderboard query (>10 reviews per proposal, fallback >0 if db doesn't have 10+ yet)
+    if (!empty($_GET['leaderboard'])) {
+        $lbSql = "SELECT e.*, e.phone_number AS phone,
+                         AVG(r.rating) AS avg_rating,
+                         COUNT(r.reviewer) AS review_count
+                  FROM Eatery e
+                  JOIN Review r ON e.eatery_ID = r.eatery_ID
+                  GROUP BY e.eatery_ID
+                  HAVING COUNT(r.reviewer) > 10
+                  ORDER BY avg_rating DESC, review_count DESC, e.name ASC
+                  LIMIT 3";
+        $eateries = $pdo->query($lbSql)->fetchAll();
 
-    // sortings
-    $sortOptions = [
-        'rating' => 'avg_rating DESC',
-        'ratingAsc' => 'avg_rating IS NULL, avg_rating ASC',
-        'distance' => 'e.distance_from_rotunda ASC',
-        'distanceDesc' => 'e.distance_from_rotunda DESC',
-        'price' => 'e.price_level ASC',
-        'priceDesc' => 'e.price_level DESC',
-        'name' => 'e.name ASC'
-    ];
+        if (empty($eateries)) {
+            $lbFallback = "SELECT e.*, e.phone_number AS phone,
+                                  AVG(r.rating) AS avg_rating,
+                                  COUNT(r.reviewer) AS review_count
+                           FROM Eatery e
+                           JOIN Review r ON e.eatery_ID = r.eatery_ID
+                           GROUP BY e.eatery_ID
+                           HAVING COUNT(r.reviewer) > 0
+                           ORDER BY avg_rating DESC, review_count DESC, e.name ASC
+                           LIMIT 3";
+            $eateries = $pdo->query($lbFallback)->fetchAll();
+        }
+    } else {
+        // Get user input
+        $search = trim($_GET['search'] ?? '');
+        $cuisine = $_GET['cuisine'] ?? 'All';
+        $price = (int)($_GET['price'] ?? 4);
+        $distance = $_GET['distance'] ?? '';
+        $minrating = (float)($_GET['minrating'] ?? 0);
+        $way = $_GET['way'] ?? 'Any';
+        $sort = $_GET['sort'] ?? 'rating';
 
-    $orderBy = $sortOptions[$sort] ?? 'avg_rating DESC';
+        // sortings
+        $sortOptions = [
+            'rating' => 'avg_rating DESC, review_count DESC, e.name ASC',
+            'ratingAsc' => 'avg_rating IS NULL, avg_rating ASC, e.name ASC',
+            'distance' => 'e.distance_from_rotunda ASC, e.name ASC',
+            'distanceDesc' => 'e.distance_from_rotunda DESC, e.name ASC',
+            'price' => 'e.price_level ASC, e.name ASC',
+            'priceDesc' => 'e.price_level DESC, e.name ASC',
+            'name' => 'e.name ASC'
+        ];
 
-    // get restaurants and calculate average ratings
-    $sql = "SELECT e.*, e.phone_number AS phone,
-                   AVG(r.rating) AS avg_rating,
-                   COUNT(r.reviewer) AS review_count
-            FROM Eatery e
-            LEFT JOIN Review r
-                ON e.eatery_ID = r.eatery_ID
-            WHERE (
-                e.name LIKE ?
-                OR e.type_of_cuisine LIKE ?
-                OR e.street_address LIKE ?
-            )
-            AND e.price_level <= ?";
+        $orderBy = $sortOptions[$sort] ?? 'avg_rating DESC, review_count DESC, e.name ASC';
 
-    $keyword = '%' . $search . '%';
-    $params = [$keyword, $keyword, $keyword, $price];
+        // get restaurants and calculate average ratings
+        $sql = "SELECT e.*, e.phone_number AS phone,
+                       AVG(r.rating) AS avg_rating,
+                       COUNT(r.reviewer) AS review_count
+                FROM Eatery e
+                LEFT JOIN Review r
+                    ON e.eatery_ID = r.eatery_ID
+                WHERE (
+                    e.name LIKE ?
+                    OR e.type_of_cuisine LIKE ?
+                    OR e.street_address LIKE ?
+                )
+                AND e.price_level <= ?";
 
-    // filter by cuisine
-    if ($cuisine !== 'All') {
-        $sql .= " AND e.type_of_cuisine = ?";
-        $params[] = $cuisine;
+        $keyword = '%' . $search . '%';
+        $params = [$keyword, $keyword, $keyword, $price];
+
+        // filter by cuisine
+        if ($cuisine !== 'All') {
+            $sql .= " AND e.type_of_cuisine = ?";
+            $params[] = $cuisine;
+        }
+
+        // filter by distance
+        if ($distance !== '') {
+            $sql .= " AND e.distance_from_rotunda <= ?";
+            $params[] = (float)$distance;
+        }
+
+        // filter by ordering method
+        if ($way !== 'Any') {
+            $sql .= " AND e.eatery_ID IN (
+                SELECT eatery_ID
+                FROM EateryWaysToOrder
+                WHERE way_to_order = ?)";
+            $params[] = $way;
+        }
+        // Group by restaurant
+        $sql .= " GROUP BY e.eatery_ID";
+
+        // filter by minimum average rating
+        if ($minrating > 0) {
+            $sql .= " HAVING AVG(r.rating) >= ?";
+            $params[] = $minrating;
+        }
+        // Sort results
+        $sql .= " ORDER BY " . $orderBy;
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $eateries = $stmt->fetchAll();
     }
-
-    // filter by distance
-    if ($distance !== '') {
-        $sql .= " AND e.distance_from_rotunda <= ?";
-        $params[] = (float)$distance;
-    }
-
-    // flter by ordering method
-    if ($way !== 'Any') {
-        $sql .= " AND e.eatery_ID IN (
-            SELECT eatery_ID
-            FROM EateryWaysToOrder
-            WHERE way_to_order = ?)";
-        $params[] = $way; 
-    }
-    // Group by restaurant
-    $sql .= " GROUP BY e.eatery_ID";
-
-    // filter by minimum average rating
-    if ($minrating > 0) {
-        $sql .= " HAVING AVG(r.rating) >= ?"; 
-        $params[] = $minrating;
-    }
-    // Sort results
-    $sql .= " ORDER BY " . $orderBy;
-
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
-    $eateries = $stmt->fetchAll();
 
     // Get ordering options
     $sql = "SELECT eatery_ID, way_to_order
