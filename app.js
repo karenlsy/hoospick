@@ -305,30 +305,71 @@ function openModal(html) {
 }
 function reviewForm(e, mine) {
   openModal(
-    `<h2>${mine ? 'Edit' : 'Write'} review</h2><p>${esc(e.name)}</p><form id="reviewForm"><label>Rating<select name="rating" required>${options(['1', '2', '3', '4', '5'], String(mine?.rating || 5))}</select></label><label>Comments<textarea name="comments" maxlength="1500">${esc(mine?.comments || '')}</textarea></label><label>Recommended items (menu selections)</label>${e.menu.map((m) => `<label><input type="checkbox" name="item" value="${esc(m.name)}" ${mine?.items?.includes(m.name) ? 'checked' : ''}> ${esc(m.name)}</label>`).join('') || '<p class="muted">No menu items available.</p>'}<label><input type="checkbox" name="anonymous" ${mine?.anonymity ? 'checked' : ''}> Post anonymously</label><button class="full spaced">Save review</button></form>`,
+    `<h2>${mine ? 'Edit' : 'Write'} review</h2>
+    <p>${esc(e.name)}</p>
+    <form id="reviewForm">
+    <label>Rating<select name="rating" required>${options(['1', '2', '3', '4', '5'], String(mine?.rating || 5))}</select></label>
+    <label>Comments<textarea name="comments" maxlength="1500">
+    ${esc(mine?.comments || '')}</textarea></label>
+    <label>Recommended items (menu selections)</label>
+    ${e.menu.map((m) => `<label><input type="checkbox" name="item" value="${esc(m.name)}" 
+    ${mine?.items?.includes(m.name) ? 'checked' : ''}> 
+    ${esc(m.name)}</label>`).join('') || '<p class="muted">No menu items available.</p>'}
+    <label><input type="checkbox" name="anonymous" 
+    ${mine?.anonymity ? 'checked' : ''}> 
+    Post anonymously</label>
+    <p class="error" id="reviewError"></p>
+    <button class="full spaced">Save review</button>
+    </form>`,
   );
-  $('#reviewForm').onsubmit = (ev) => {
+  $('#reviewForm').onsubmit = async (ev) => {
     ev.preventDefault();
     if (!current()) return;
-    let f = new FormData(ev.target),
-      r = {
-        eatery_ID: e.eatery_ID,
-        reviewer: user,
-        rating: +f.get('rating'),
-        comments: f.get('comments'),
-        anonymity: f.has('anonymous'),
-        items: f.getAll('item'),
-        date: new Date().toISOString().slice(0, 10),
-      };
-    reviews = reviews.filter(
-      (x) => !(x.eatery_ID === e.eatery_ID && x.reviewer === user),
-    );
-    reviews.push(r);
-    save('reviews', reviews);
+    let f = new FormData(ev.target)
+
+    try {
+      const response = await fetch('./API/reviews.php', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+          eatery_ID: e.eatery_ID,
+          rating: +f.get('rating'),
+          comments: f.get('comments'),
+          anonymity: f.has('anonymous'),
+          items: f.getAll('item')
+    })
+  });
+
+  const data = await response.json();
+  if (!response.ok || !data.success) {
+      $('#reviewError').textContent =
+      data.error || 'Review could not be saved.';;
+      return;
+  }
+      
+  //update reviews list display w/ new review
+  const reviewResponse = await fetch('./API/reviews.php', {cache: 'no-store'});
+  if (!reviewResponse.ok) {
+      $('#reviewError').textContent =
+      'Could not load reviews.';;
+      return;
+  }
+
+  reviews = await reviewResponse.json();
+      
     modal.close();
     render();
     toast('Review saved');
-  };
+  }
+  catch (error) {
+    console.error(error);
+
+    $('#reviewError').textContent =
+      'Unable to complete the review request.';
+  }
+};
 }
 function auth(register = false, owner = false) {
   openModal(
