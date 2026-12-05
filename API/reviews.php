@@ -11,9 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         echo json_encode([
             'error' => 'Please sign in first.'
         ]);
-    }
     exit;
-}
+    }    
 
 $data = json_decode(file_get_contents('php://input'), true);
 $reviewer = $_SESSION['username'];
@@ -130,8 +129,8 @@ try {
         echo json_encode([
             'error' => 'review update was not saved'
         ]);
-        exit
-}
+};
+exit;
 
 try {   
     
@@ -139,19 +138,22 @@ try {
     
     // retrieve all reviews
     $sql = "SELECT eatery_ID,
-                   CASE WHEN anonymity = 1
+                   CASE WHEN anonymity = 1 AND reviewer <> ?
                         THEN 'Anonymous'
                         ELSE reviewer
                    END AS reviewer,
+                   reviewer AS review_key
                    rating, comments, anonymity, date
             FROM Review
             ORDER BY date DESC";
 
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$reviewer]);
     $reviews = $pdo->query($sql)->fetchAll();
 
     //retrieve recommended menu items
     $sql = "SELECT r.eatery_ID,
-                   CASE WHEN v.anonymity = 1
+                   CASE WHEN v.anonymity = 1 AND r.reviewer <> ?
                         THEN 'Anonymous'
                         ELSE r.reviewer
                    END AS reviewer,
@@ -163,26 +165,29 @@ try {
                 AND r.menu_item_ID = m.menu_item_ID
             JOIN Review v
                 ON r.eatery_ID = v.eatery_ID
-                AND r.reviewer = v.reviewer
-            WHERE v.anonymity = 0";
+                AND r.reviewer = v.reviewer;
 
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$reviewer]);
     $items = $pdo->query($sql)->fetchAll();
 
     $itemsByReview = [];
 
     foreach ($items as $item) {
-        $key = $item['eatery_ID'] . ':' . $item['reviewer'];
+        $key = $item['eatery_ID'] . ':' . $item['review_key'];
         $itemsByReview[$key][] = $item['item_name'];
     }
 
     foreach ($reviews as &$review) {
-        $key = $review['eatery_ID'] . ':' . $review['reviewer'];
+        $key = $review['eatery_ID'] . ':' . $review['review_key'];
 
         $review['eatery_ID'] = (int)$review['eatery_ID'];
         $review['rating'] = (int)$review['rating'];
         $review['anonymity'] = (bool)$review['anonymity'];
 
         $review['items'] = $itemsByReview[$key] ?? [];
+
+        unset($review['review_key']);
     }
 
     unset($review);
