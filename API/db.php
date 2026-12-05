@@ -1,7 +1,7 @@
 
 <?php
 
-$host = getenv('DB_HOST');
+$host = getenv('INSTANCE_CONNECTION_NAME');
 $port = getenv('DB_PORT');
 $dbname = getenv('DB_NAME');
 $user = getenv('DB_USER');
@@ -9,7 +9,7 @@ $password = getenv('DB_PASSWORD');
 
 try {
     $pdo = new PDO(
-        "mysql:host=$host;port=$port;dbname=$dbname;charset=utf8mb4",
+        "mysql:unix_socket=/cloudsql/$instance;dbname=$dbname;charset=utf8mb4",
         $user,
         $password,
         [
