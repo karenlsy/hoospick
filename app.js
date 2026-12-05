@@ -238,12 +238,46 @@ function restaurant(id) {
   }</div><div class="panel section"><h3>My review</h3>${mine ? reviewMarkup({ ...mine, anonymity: false }) : '<p class="muted">Share your experience.</p>'}<button id="write">${mine ? 'Edit my review' : 'Write a review'}</button>${mine ? '<button id="delete" class="danger">Delete</button>' : ''}</div><div class="panel section"><h3>Student reviews</h3><div class="toolbar"><input id="reviewSearch" placeholder="Search reviews"><select id="reviewSort"><option value="new">Newest</option><option value="old">Oldest</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></select></div><div class="row"><label>Rating <select id="reviewRating"><option value="0">Any</option>${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`)}</select></label><label>Since <input id="reviewDate" type="date"></label></div><div id="reviewList"></div></div></section><aside class="panel"><h3>Restaurant information</h3><p>${esc(e.street_address)}, Charlottesville</p><p>Hours: ${esc(e.hours_of_operation)}</p><p>Phone: ${esc(e.phone || 'Unavailable')}</p><div class="tags">${e.ways.map((w) => `<span class="tag">${esc(w)}</span>`).join('')}</div><h3>Menu</h3>${e.menu.map((m) => `<div class="menu-row"><span>${esc(m.name)}${m.best ? ' ★' : ''}</span><span>$${Number(m.price).toFixed(2)}</span></div>`).join('') || '<p class="muted">Menu unavailable in demo data.</p>'}</aside></div>`;
   $('#write').onclick = () => (current() ? reviewForm(e, mine) : auth());
   if (mine)
-    $('#delete').onclick = () => {
-      if (confirm('Delete your review?')) {
-        reviews = reviews.filter((r) => r !== mine);
-        save('reviews', reviews);
+    $('#delete').onclick = async () => {
+      if (!confirm('Delete your review?')) return;
+      try {
+        const response = await fetch('./API/reviews.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'delete',
+            eatery_ID: e.eatery_ID
+          })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          toast(data.error || 'Review could not be deleted.');
+          return;
+        }
+      } catch (error) {
+        console.error(error);
+        toast('Unable to complete the delete request.');
+        return;
+      }
+
+      // update reviews + eatery ratings + leaderboard after deleting
+      try {
+        const [reviewResponse, eateryRes, lbRes] = await Promise.all([
+          fetch('./API/reviews.php', {cache: 'no-store'}),
+          fetch('./API/eateries.php', {cache: 'no-store'}),
+          fetch('./API/eateries.php?leaderboard=1', {cache: 'no-store'})
+        ]);
+        if (!reviewResponse.ok || !eateryRes.ok || !lbRes.ok) {
+          throw new Error('Could not refresh data.');
+        }
+        reviews = await reviewResponse.json();
+        eateries = await eateryRes.json();
+        leaderboard = await lbRes.json();
         render();
         toast('Review deleted');
+      } catch (error) {
+        console.error(error);
+        toast('Review deleted. Refresh the page to see updated data.');
       }
     };
   function update() {
@@ -489,7 +523,7 @@ function profile() {
     $('#signin').onclick = () => auth();
     return;
   }
-  app.innerHTML = `<h2>My profile</h2><div class="detail"><section class="panel"><h3>${esc(a.displayname)}</h3><p>${esc(a.email)}</p><form id="profileForm"><label>Display name<input name="displayname" value="${esc(a.displayname)}" required></label><label>Demo phone<input name="phone" value="${esc(a.phone)}" type="tel"></label><button class="spaced">Save profile</button></form><button id="logout" class="outline spaced">Sign out</button></section><section class="panel"><h3>My reviews</h3>${
+  app.innerHTML = `<h2>My profile</h2><div class="detail"><section class="panel"><h3>${esc(a.displayname)}</h3><p>${esc(a.email)}</p><form id="profileForm"><label>Display name<input name="displayname" value="${esc(a.displayname)}" maxlength="100" required></label><label>Phone number<input name="phone" value="${esc(a.phone)}" type="tel" maxlength="20"></label><button class="spaced">Save profile</button></form><button id="logout" class="outline spaced">Sign out</button></section><section class="panel"><h3>My reviews</h3>${
     reviews
       .filter((r) => r.reviewer === user)
       .map(
@@ -498,14 +532,32 @@ function profile() {
       )
       .join('') || '<p class="muted">No reviews yet.</p>'
   }</section></div>`;
-  $('#profileForm').onsubmit = (ev) => {
+  $('#profileForm').onsubmit = async (ev) => {
     ev.preventDefault();
     let f = new FormData(ev.target);
-    a.displayname = f.get('displayname');
-    a.phone = f.get('phone');
-    save('accounts', accounts);
-    render();
-    toast('Profile saved');
+    try {
+      const response = await fetch('./API/profile.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          displayname: f.get('displayname'),
+          phone: f.get('phone')
+        })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        toast(data.error || 'Profile could not be saved.');
+        return;
+      }
+
+      accounts = accounts.filter((a) => a.username !== data.user.username);
+      accounts.push(data.user);
+      render();
+      toast('Profile saved');
+    } catch (error) {
+      console.error(error);
+      toast('Unable to complete the profile request.');
+    }
   };
   $('#logout').onclick = logout;
 }

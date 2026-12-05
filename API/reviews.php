@@ -17,6 +17,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $data = json_decode(file_get_contents('php://input'), true);
 $reviewer = $_SESSION['username'];
 $eateryID = $data['eatery_ID'] ?? null;
+if (($data['action'] ?? '') === 'delete') {
+    if (!is_int($eateryID) || $eateryID <= 0) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Invalid eatery ID.']);
+        exit;
+    }
+
+    if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+        http_response_code(415);
+        echo json_encode(['error' => 'JSON request required.']);
+        exit;
+    }
+
+    try {
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare(
+            "DELETE FROM RecommendedItem
+            WHERE eatery_ID = ? AND reviewer = ?"
+        );
+        $stmt->execute([$eateryID, $reviewer]);
+
+        $stmt = $pdo->prepare(
+            "DELETE FROM Writes
+            WHERE eatery_ID = ? AND reviewer = ?"
+        );
+        $stmt->execute([$eateryID, $reviewer]);
+
+        $stmt = $pdo->prepare(
+            "DELETE FROM Review
+            WHERE eatery_ID = ? AND reviewer = ?"
+        );
+        $stmt->execute([$eateryID, $reviewer]);
+
+        $pdo->commit();
+        echo json_encode(['success' => true]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log($e->getMessage());
+        http_response_code(500);
+        echo json_encode(['error' => 'Review could not be deleted.']);
+    }
+    exit;
+}
 $rating = $data['rating'] ?? null;
 $comments = $data['comments'] ?? '';
 $anonymity = !empty($data['anonymity']) ? 1 : 0;
