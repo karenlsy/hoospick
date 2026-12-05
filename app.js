@@ -338,7 +338,7 @@ function auth(register = false, owner = false) {
     :
     '<p class="muted">Sign in using your username and password.</p>'}
     <form id="authForm">
-    <label>username<input name="username" required maxlength="50" pattern="[A-Za-z0-9_]+"></label>
+    <label>username<input name="username" required maxlength="50" pattern="[A-Za-z0-9_]+" placeholder="username"></label>
     <label>password<input name="password" type="password" required placeholder="password"></label>
     ${register ? 
       `<label>first name<input name="first_name" required placeholder="first name"></label>
@@ -346,10 +346,10 @@ function auth(register = false, owner = false) {
       <label>last name<input name="last_name" required placeholder="last name"></label>
       <label>display name<input name="displayname" required placeholder="display name"></label>
       <div class="button-row">
-      <button type="button" class="${owner ? '' : 'outline'}" id="toggleCustomer">
+      <button type="button" class="${owner ? 'outline' : ''}" id="toggleCustomer">
       Customer
       </button>
-      <button type="button" class="${owner ? 'outline' : ''}" id="toggleOwner">
+      <button type="button" class="${owner ? '' : 'outline'}" id="toggleOwner">
       Owner
       </button>
       </div>
@@ -373,40 +373,88 @@ function auth(register = false, owner = false) {
     $('#toggleCustomer').onclick = () => auth(register, false);
     $('#toggleOwner').onclick = () => auth(register, true);
   };
-  $('#authForm').onsubmit = (ev) => {
+  $('#authForm').onsubmit = async (ev) => {
     ev.preventDefault();
-    let f = new FormData(ev.target),
-      u = String(f.get('username')).toLowerCase(),
-      a = accounts.find((a) => a.username === u);
+    
+    let f = new FormData(ev.target);
+
+    try {
+
+    // response variable
+    let response;
+      
+    // registering
     if (register) {
-      let email = String(f.get('email')).toLowerCase();
-      if (a || accounts.some((x) => x.email === email)) {
-        $('#authError').textContent = 'Username or email already exists.';
-        return;
-      }
-      if (!email.endsWith('@virginia.edu')) {
-        $('#authError').textContent = 'Use a fictional @virginia.edu address.';
-        return;
-      }
-      accounts.push({
-        username: u,
-        email,
-        displayname: f.get('displayname'),
-        phone: '',
-        managed: [],
-      });
-      save('accounts', accounts);
-    } else if (!a) {
-      $('#authError').textContent = 'Create a demo account first.';
+
+      // registering as owner
+      if (owner) {
+      $('#authError').textContent =
+        'to implement';
       return;
+      }
+
+      // registering as customer
+      else if (!owner) {
+      // get account info from form and send to register.php
+      response = await fetch('./API/register.php', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          username: f.get('username').toLowerCase(),
+          password: f.get('password'),
+          first_name: f.get('first_name'),
+          last_name: f.get('last_name'),
+          displayname: f.get('displayname'),
+          email: f.get('email')
+        })
+      });
     }
-    user = u;
-    sessionStorage.setItem('hooeats.user', u);
-    modal.close();
-    render();
-    toast('Signed in to local demo');
-  };
-}
+  }
+      
+  // else fetch data from form to send to login.php
+  else {
+    response = await fetch('./API/login.php', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+    username: f.get('username'),
+    password: f.get('password')
+    })
+    });
+  }
+      
+  const data = await response.json();
+  // return message if registration failed
+  if (!response.ok || !data.success) {
+    $('#authError').textContent =
+      data.error || 'Registration failed.';
+      return;
+  }
+
+  // update user info
+  accounts = accounts.filter(
+    (a) => a.username !== data.user.username
+  );
+  accounts.push(data.user);
+  user = data.user.username;
+
+  modal.close();
+  render();
+  toast(register ? 
+      'Account created successfully'
+      : 'Signed in successfully');
+  }
+catch (error) {
+    console.error(error);
+
+    $('#authError').textContent =
+      'Unable to complete the sign in/create account request.';
+  }
+};
 function profile() {
   let a = current();
   if (!a) {
