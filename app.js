@@ -358,7 +358,7 @@ function auth(register = false, owner = false) {
         : 
         `<label>UVA email<input name="email" type="email" required placeholder="email@virginia.edu"></label>
         <label>computing id<input name="computing_id" required placeholder="computing id"></label>`
-      }
+      }`
       : 
       ''}
     <p class="error" id="authError"></p>
