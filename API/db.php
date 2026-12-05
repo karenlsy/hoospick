@@ -2,7 +2,6 @@
 <?php
 
 $instance = getenv('INSTANCE_CONNECTION_NAME');
-$port = getenv('DB_PORT');
 $dbname = getenv('DB_NAME');
 $user = getenv('DB_USER');
 $password = getenv('DB_PASSWORD');
