@@ -553,7 +553,7 @@ async function initialize() {
 
   } catch (error) {
     console.error(error);
-    app.textContent = 'Unable to load data.';
+    app.textContent = 'Unable to load data';
   }
 }
 
