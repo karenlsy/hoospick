@@ -17,7 +17,7 @@ $password = $data['password'] ?? '';
 if (
     !preg_match('/^[a-zA-Z0-9_]{1,50}$/', $username) ||
     strlen($password) < 8 ||
-    strlen($password) > 72 ||
+    strlen($password) > 72
 ) {
     http_response_code(400);
     echo json_encode([
@@ -27,7 +27,6 @@ if (
 }
 
 try {
-    $pdo->beginTransaction();
 
     $stmt = $pdo->prepare(
         "SELECT * FROM Account
@@ -36,7 +35,6 @@ try {
 
     $stmt->execute([$username]);
     $account = $stmt->fetch();
-    password_verify($password, $account['password'])
     if (!$account || !password_verify($password, $account['password'])) {
         http_response_code(401);
 
@@ -55,16 +53,10 @@ try {
         'user' => [
             'username' => $account['username'],
             'displayname' => $account['displayname'],
-            'email' => $account['UVA_email'] ?? '',
-            'phone' => '',
-            'managed' => []
         ]
     ]);
 
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
-    }
 
     error_log($e->getMessage());
 
