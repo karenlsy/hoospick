@@ -453,7 +453,8 @@ catch (error) {
 
     $('#authError').textContent =
       'Unable to complete the sign in/create account request.';
-  }
+}
+}
 };
 function profile() {
   let a = current();
