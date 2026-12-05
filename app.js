@@ -12,83 +12,6 @@ const $ = (s) => document.querySelector(s),
           "'": '&#39;',
         })[c],
     );
-const seed = [
-  [
-    'Black Cow Chophouse',
-    'Steakhouse',
-    3,
-    1.1,
-    '420 West Main Street',
-    '434-270-0333',
-    'Wed–Sun 4:30–9:15 p.m.',
-  ],
-  [
-    'Tavern & Grocery',
-    'American',
-    3,
-    1.2,
-    '333 West Main Street',
-    '434-293-7403',
-    'Wed–Thu 5–9 p.m. · Fri–Sat 5–10 p.m. · Sat–Sun 10 a.m.–2 p.m.',
-  ],
-  [
-    'Guadalajara',
-    'Mexican',
-    2,
-    1.8,
-    '805 East Market Street',
-    '434-977-2676',
-    'Mon–Fri 11 a.m.–10 p.m. · Sat 11:30 a.m.–10 p.m. · Sun 11:30 a.m.–9 p.m.',
-  ],
-  [
-    'Riverside Lunch',
-    'Burger',
-    1,
-    2.7,
-    '1429 Hazel Street',
-    '434-971-3546',
-    'Mon–Fri 9 a.m.–9 p.m. · Sat 11 a.m.–9 p.m. · Sun 11 a.m.–8:30 p.m.',
-  ],
-  [
-    'C&O Restaurant',
-    'American',
-    3,
-    1.7,
-    '515 Water Street East',
-    '434-971-7044',
-    '5–10 p.m. and 10:30 p.m.–1 a.m.',
-  ],
-  [
-    'Hibachi Grill Supreme Buffet',
-    'Chinese / Sushi',
-    2,
-    3.5,
-    '1185 Seminole Trail',
-    '434-973-8889',
-    '',
-  ],
-  [
-    'Jak ’n’ Jil',
-    'Burger',
-    1,
-    2.8,
-    '1404 East High Street',
-    '434-293-7213',
-    'Mon–Sat 11 a.m.–7 p.m. · Closed Sun',
-  ],
-  ['Brown’s', 'American', 1, 2.2, '1210 Avon Street'],
-].map((a, i) => ({
-  eatery_ID: i + 1,
-  name: a[0],
-  type_of_cuisine: a[1],
-  price_level: a[2],
-  distance_from_rotunda: a[3],
-  street_address: a[4],
-  phone: a[5] || '',
-  hours_of_operation: a[6] || 'Unavailable',
-  ways: ['Dine-in'],
-  menu: [],
-}));
 const read = (k, d) => {
     try {
       return JSON.parse(localStorage.getItem('hooeats.' + k)) ?? d;
@@ -97,24 +20,10 @@ const read = (k, d) => {
     }
   },
   save = (k, v) => localStorage.setItem('hooeats.' + k, JSON.stringify(v));
-let eateries = read('eateries', seed).map((eatery) => {
-    const sample = seed.find(
-      (entry) =>
-        entry.eatery_ID === eatery.eatery_ID && entry.name === eatery.name,
-    );
-    if (!sample || eatery.phone !== undefined) return eatery;
-    return {
-      ...eatery,
-      phone: sample.phone,
-      hours_of_operation:
-        eatery.hours_of_operation === 'Not verified'
-          ? sample.hours_of_operation
-          : eatery.hours_of_operation,
-    };
-  }),
-  accounts = read('accounts', []),
-  reviews = read('reviews', []),
-  user = sessionStorage.getItem('hooeats.user') || '';
+let eateries = [],
+    accounts = read('accounts', []),
+    reviews = [],
+    user = sessionStorage.getItem('hooeats.user') || '';
 const app = $('#app'),
   modal = $('#modal');
 const current = () => accounts.find((a) => a.username === user),
