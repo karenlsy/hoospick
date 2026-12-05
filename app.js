@@ -330,11 +330,44 @@ function reviewForm(e, mine) {
     toast('Review saved');
   };
 }
-function auth(register = false) {
+function auth(register = false, owner = false) {
   openModal(
-    `<h2>${register ? 'Create account' : 'Sign in'}</h2><p class="muted">Use a fictional username and UVA email for this demo.</p><form id="authForm"><label>Username<input name="username" required maxlength="50" pattern="[A-Za-z0-9_]+"></label>${register ? '<label>Demo UVA email<input name="email" type="email" required placeholder="demo@virginia.edu"></label><label>Display name<input name="displayname" required></label>' : ''}<p class="error" id="authError"></p><button class="full spaced">${register ? 'Create demo account' : 'Sign in to demo'}</button></form><button class="outline full spaced" id="toggleAuth">${register ? 'Already registered? Sign in' : 'Create demo account'}</button>`,
-  );
+    `<h2>${register ? 'Create account' : 'Sign in'}</h2>
+    <p class="muted">Use a fictional username and UVA email for this demo.</p>
+    <form id="authForm">
+    <label>username<input name="username" required maxlength="50" pattern="[A-Za-z0-9_]+"></label>
+    <label>password<input name="password" type="password" required placeholder="password"></label>
+    ${register ? 
+      '<label>first name<input name="first_name" required placeholder="first name"></label>
+      <label>middle name<input name="middle_name" placeholder="middle name (optional)"></label>
+      <label>last name<input name="last_name" required placeholder="last name"></label>
+      <label>display name<input name="display_name" required placeholder="display name"></label>
+      <div class="button-row">
+      <button type="button" class="outline" id="toggleCustomer">
+      Customer
+      </button>
+      <button type="button" class="outline" id="toggleOwner">
+      Owner
+      </button>
+      </div>
+      ${owner ? 
+        '<label>business email<input name="email" type="email" required placeholder="email"></label>'
+        : 
+        '<label>UVA email<input name="email" type="email" required placeholder="email@virginia.edu"></label>
+        <label>computing id<input name="email" type="email" required placeholder="computing id"></label>'
+      }
+      : 
+      ''}
+    <p class="error" id="authError"></p>
+    <button class="full spaced">${register ? 'Create account' : 'Sign in'}</button>
+    </form>
+    <button class="outline full spaced" id="toggleAuth"> 
+    
+    ${register ? 'Already registered? Sign in' : 'Create account'}
+    </button>`);
   $('#toggleAuth').onclick = () => auth(!register);
+  $('#toggleCustomer').onclick = () => auth(owner, false);
+  $('#toggleOwner').onclick = () => auth(owner, true);
   $('#authForm').onsubmit = (ev) => {
     ev.preventDefault();
     let f = new FormData(ev.target),
