@@ -2,8 +2,141 @@
 require_once __DIR__ . '/db.php';
 
 header('Content-Type: application/json; charset=utf-8');
+session_start();
+header('Cache-Control: no-store');
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!isset($_SESSION['username'])) {
+        http_response_code(401);
+        echo json_encode([
+            'error' => 'Please sign in first.'
+        ]);
+    }
+    exit;
+}
+
+$data = json_decode(file_get_contents('php://input'), true);
+$reviewer = $_SESSION['username'];
+$eateryID = $data['eatery_ID'] ?? null;
+$rating = $data['rating'] ?? null;
+$comments = $data['comments'] ?? '';
+$anonymity = !empty($data['anonymity']) ? 1 : 0;
+$items = $data['items'] ?? [];
+
+if (
+    !is_int($eateryID) ||
+    $eateryID <= 0 ||
+    !is_int($rating) ||
+    $rating < 1 ||
+    $rating > 5 ||
+    !is_string($comments) ||
+    strlen($comments) > 6000 ||
+    !is_array($items)
+) 
+{
+    http_response_code(400);
+    echo json_encode([
+    'error' => 'invalid review info.']);
+    exit;
+    }
 
 try {
+
+    $pdo->beginTransaction();
+
+    $stmt = $pdo->prepare(
+            "INSERT INTO Review
+            (eatery_ID, reviewer, rating, comments, anonymity, date)
+            VALUES (?, ?, ?, ?, ?, CURDATE())
+            ON DUPLICATE KEY UPDATE
+            rating = ?,
+            comments = ?,
+            anonymity = ?,
+            date = CURDATE()"
+    );
+    $stmt->execute([
+            $eateryID,
+            $reviewer,
+            $rating,
+            $comments,
+            $anonymity,
+            $rating,
+            $comments,
+            $anonymity
+    ]);
+
+    // update Writes table
+    $stmt = $pdo->prepare(
+            "INSERT INTO Writes
+            (username, eatery_ID, reviewer)
+            VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE username = username"
+    );
+    $stmt->execute([
+            $reviewer,
+            $eateryID,
+            $reviewer
+    ]);
+
+    // update RecommendedItem table
+    // remove old items recommended by user
+    $stmt = $pdo->prepare(
+            "DELETE FROM RecommendedItem
+            WHERE eatery_ID = ? AND reviewer = ?"
+    );
+    $stmt->execute([
+            $eateryID,
+            $reviewer
+    ]);
+    // add new items recommended by user
+    $findItem = $pdo->prepare(
+            "SELECT menu_item_ID
+            FROM MenuItem
+            WHERE eatery_ID = ? AND item_name = ?"
+    );
+    $insertItem = $pdo->prepare(
+            "INSERT INTO RecommendedItem
+            (eatery_ID, reviewer, menu_item_ID)
+            VALUES (?, ?, ?)"
+    );
+    foreach (array_unique($items) as $item) {
+        $findItem->execute([
+                $eateryID,
+                $item
+        ]);
+        $matches = $findItem->fetchAll();
+        if (count($matches) !== 1) {
+            throw new RuntimeException('menu item not found or multiple items share same ID');
+        }
+        $insertItem->execute([
+                $eateryID,
+                $reviewer,
+                $matches[0]['menu_item_ID']
+        ]);
+    }
+
+    $pdo->commit();
+    echo json_encode([
+            'success' => true
+    ]);
+}
+    catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log($e->getMessage());
+        http_response_code(500);
+
+        echo json_encode([
+            'error' => 'review update was not saved'
+        ]);
+        exit
+}
+
+try {   
+    
+    $reviewer = $_SESSION['username'] ?? '';
+    
     // retrieve all reviews
     $sql = "SELECT eatery_ID,
                    CASE WHEN anonymity = 1
