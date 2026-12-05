@@ -333,28 +333,31 @@ function reviewForm(e, mine) {
 function auth(register = false, owner = false) {
   openModal(
     `<h2>${register ? 'Create account' : 'Sign in'}</h2>
-    <p class="muted">Use a fictional username and UVA email for this demo.</p>
+    ${register ? 
+    '<p class="muted">Create an account by filling out the following information.</p>' 
+    :
+    '<p class="muted">Sign in using your username and password.</p>'}
     <form id="authForm">
     <label>username<input name="username" required maxlength="50" pattern="[A-Za-z0-9_]+"></label>
     <label>password<input name="password" type="password" required placeholder="password"></label>
     ${register ? 
-      '<label>first name<input name="first_name" required placeholder="first name"></label>
+      `<label>first name<input name="first_name" required placeholder="first name"></label>
       <label>middle name<input name="middle_name" placeholder="middle name (optional)"></label>
       <label>last name<input name="last_name" required placeholder="last name"></label>
-      <label>display name<input name="display_name" required placeholder="display name"></label>
+      <label>display name<input name="displayname" required placeholder="display name"></label>
       <div class="button-row">
-      <button type="button" class="outline" id="toggleCustomer">
+      <button type="button" class="${owner ? 'outline' : ''}" id="toggleCustomer">
       Customer
       </button>
-      <button type="button" class="outline" id="toggleOwner">
+      <button type="button" class="${owner ? 'outline' : ''}" id="toggleOwner">
       Owner
       </button>
       </div>
       ${owner ? 
         '<label>business email<input name="email" type="email" required placeholder="email"></label>'
         : 
-        '<label>UVA email<input name="email" type="email" required placeholder="email@virginia.edu"></label>
-        <label>computing id<input name="email" type="email" required placeholder="computing id"></label>'
+        `<label>UVA email<input name="email" type="email" required placeholder="email@virginia.edu"></label>
+        <label>computing id<input name="computing_id" required placeholder="computing id"></label>`
       }
       : 
       ''}
@@ -365,9 +368,11 @@ function auth(register = false, owner = false) {
     
     ${register ? 'Already registered? Sign in' : 'Create account'}
     </button>`);
-  $('#toggleAuth').onclick = () => auth(!register);
-  $('#toggleCustomer').onclick = () => auth(owner, false);
-  $('#toggleOwner').onclick = () => auth(owner, true);
+  $('#toggleAuth').onclick = () => auth(!register, owner);
+  if (register) {
+    $('#toggleCustomer').onclick = () => auth(register, false);
+    $('#toggleOwner').onclick = () => auth(register, true);
+  };
   $('#authForm').onsubmit = (ev) => {
     ev.preventDefault();
     let f = new FormData(ev.target),
