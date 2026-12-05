@@ -346,7 +346,7 @@ function auth(register = false, owner = false) {
       <label>last name<input name="last_name" required placeholder="last name"></label>
       <label>display name<input name="displayname" required placeholder="display name"></label>
       <div class="button-row">
-      <button type="button" class="${owner ? 'outline' : ''}" id="toggleCustomer">
+      <button type="button" class="${owner ? '' : 'outline'}" id="toggleCustomer">
       Customer
       </button>
       <button type="button" class="${owner ? 'outline' : ''}" id="toggleOwner">
