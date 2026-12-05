@@ -1,4 +1,3 @@
-
 <?php
 
 $instance = getenv('INSTANCE_CONNECTION_NAME');
