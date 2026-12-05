@@ -129,9 +129,10 @@ try {
         echo json_encode([
             'error' => 'review update was not saved'
         ]);
-};
-exit;
-
+    };
+    exit;
+}
+    
 try {   
     
     $reviewer = $_SESSION['username'] ?? '';
@@ -142,14 +143,14 @@ try {
                         THEN 'Anonymous'
                         ELSE reviewer
                    END AS reviewer,
-                   reviewer AS review_key
+                   reviewer AS review_key,
                    rating, comments, anonymity, date
             FROM Review
             ORDER BY date DESC";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$reviewer]);
-    $reviews = $pdo->query($sql)->fetchAll();
+    $reviews = $stmt->fetchAll();
 
     //retrieve recommended menu items
     $sql = "SELECT r.eatery_ID,
@@ -169,7 +170,7 @@ try {
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$reviewer]);
-    $items = $pdo->query($sql)->fetchAll();
+    $items = $stmt->fetchAll();
 
     $itemsByReview = [];
 
