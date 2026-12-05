@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>HooEats — Around Grounds</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#home">Hoo<span>Eats</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#home">Home</a>
+        <a href="#explore">Explore</a>
+        <a href="#profile">My reviews</a>
+        <a href="#owner">Manage</a>
+      </nav>
+      <button id="account" class="outline">Sign in</button>
+    </header>
+    <main id="app"></main>
+    <footer>
+      HooEats
+      <span>Local demo · Changes saved in this browser</span>
+    </footer>
+    <dialog id="modal">
+      <button class="close" aria-label="Close">×</button>
+      <div id="modal-body"></div>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
