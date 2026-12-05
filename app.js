@@ -211,11 +211,16 @@ function explore(intro = '', top = []) {
       </form>
       <p id="count" class="muted" role="status"></p>
       <div id="results" class="eatery-list"></div>
+      <div id="pagination" class="row spaced"></div>
     </section>
     ${top.length ? `<section class="section" aria-labelledby="leaderboard-title">
       <h2 id="leaderboard-title">Top rated</h2>
       <div class="eatery-list">${top.map((eatery, index) => card(eatery, index + 1)).join('')}</div>
     </section>` : ''}`;
+
+  let currentPage = 1;
+  const pageSize = 20;
+  
   function update() {
     let q = $('#search').value.toLowerCase(),
       c = $('#cuisine').value,
@@ -252,17 +257,63 @@ function explore(intro = '', top = []) {
       priceDesc: (a, b) => b.price_level - a.price_level,
       name: (a, b) => a.name.localeCompare(b.name),
     };
-    a.sort(compare[s]);
-    $('#count').textContent =
-      `${a.length} ${a.length === 1 ? 'eatery' : 'eateries'}`;
-    $('#results').innerHTML = a.length
-      ? a.map((eatery) => card(eatery)).join('')
-      : '<p class="empty">No matching eateries.</p>';
+    
+a.sort(compare[s]);
+
+const totalPages = Math.max(1, Math.ceil(a.length / pageSize));
+
+currentPage = Math.min(currentPage, totalPages);
+
+const start = (currentPage - 1) * pageSize;
+const end = start + pageSize;
+
+const pageEateries = a.slice(start, end);
+
+$('#count').textContent = a.length
+  ? `Showing ${start + 1}–${Math.min(end, a.length)} of ${a.length} eateries`
+  : '0 eateries';
+
+$('#results').innerHTML = pageEateries.length
+  ? pageEateries.map((eatery) => card(eatery)).join('')
+  : '<p class="empty">No matching eateries.</p>';
+
+$('#pagination').innerHTML = totalPages > 1 ? `
+  <button type="button" id="prevPage"
+    ${currentPage === 1 ? 'disabled' : ''}>
+    Previous
+  </button>
+
+  <span>Page ${currentPage} of ${totalPages}</span>
+
+  <button type="button" id="nextPage"
+    ${currentPage === totalPages ? 'disabled' : ''}>
+    Next
+  </button>
+` : '';
+
+if (totalPages > 1) {
+  $('#prevPage').onclick = () => {
+    currentPage--;
+    update();
+  };
+
+  $('#nextPage').onclick = () => {
+    currentPage++;
+    update();
+  };
+}
+
   }
   const controls = $('#directory-controls');
-  controls.addEventListener('input', update);
+  controls.addEventListener('input', () => {
+  currentPage = 1;
+  update();
+  });
   controls.addEventListener('submit', (event) => event.preventDefault());
-  controls.addEventListener('reset', () => queueMicrotask(update));
+  controls.addEventListener('reset', () => {
+  currentPage = 1;
+  queueMicrotask(update);
+  });
   update();
 }
 function reviewMarkup(r) {
