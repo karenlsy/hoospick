@@ -1,0 +1,6 @@
+information/
+config/env.php
+.env
+.DS_Store
+.vscode/
+.idea/
