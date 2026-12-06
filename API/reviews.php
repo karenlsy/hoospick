@@ -16,6 +16,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }    
 
 $data = json_decode(file_get_contents('php://input'), true);
+if (!is_array($data)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Invalid JSON request.']);
+    exit;
+}
 $reviewer = $_SESSION['username'];
 $eateryID = $data['eatery_ID'] ?? null;
 if (($data['action'] ?? '') === 'delete') {
@@ -193,6 +198,7 @@ try {
     
     $reviewer = $_SESSION['username'] ?? '';
     
+    // TODO: hook up GetEateryReviews stored procedure once created in Cloud SQL
     // retrieve all reviews
     $sql = "SELECT eatery_ID,
                    CASE WHEN anonymity = 1 AND reviewer <> ?

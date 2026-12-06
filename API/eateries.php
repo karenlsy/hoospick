@@ -33,7 +33,10 @@ try {
         // Get user input
         $search = trim($_GET['search'] ?? '');
         $cuisine = $_GET['cuisine'] ?? 'All';
-        $price = (int)($_GET['price'] ?? 4);
+        $price = (isset($_GET['price']) && $_GET['price'] !== '') ? (int)$_GET['price'] : 4;
+        if ($price < 1 || $price > 4) {
+            $price = 4;
+        }
         $distance = $_GET['distance'] ?? '';
         $minrating = (float)($_GET['minrating'] ?? 0);
         $way = $_GET['way'] ?? 'Any';
@@ -63,11 +66,12 @@ try {
                     e.name LIKE ?
                     OR e.type_of_cuisine LIKE ?
                     OR e.street_address LIKE ?
+                    OR e.hours_of_operation LIKE ?
                 )
                 AND e.price_level <= ?";
 
         $keyword = '%' . $search . '%';
-        $params = [$keyword, $keyword, $keyword, $price];
+        $params = [$keyword, $keyword, $keyword, $keyword, $price];
 
         // filter by cuisine
         if ($cuisine !== 'All') {
