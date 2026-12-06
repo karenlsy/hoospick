@@ -227,7 +227,7 @@ function restaurant(id) {
       (x) => (recommendations[x] = (recommendations[x] || 0) + 1),
     ),
   );
-  app.innerHTML = `<a class="muted" href="#explore">All eateries</a><section class="section hero"><div class="eyebrow">${esc(e.type_of_cuisine)}</div><h1>${esc(e.name)}</h1><p class="stars">${rating(e.eatery_ID)}</p><p>${money(e.price_level)} · ${e.distance_from_rotunda} miles from the Rotunda</p></section><div class="section detail"><section><div class="panel"><h3>Top recommended dishes</h3>${
+  app.innerHTML = `<a class="muted" href="#explore">All eateries</a><section class="section hero"><div class="eyebrow">${esc(e.type_of_cuisine)}</div><h1>${esc(e.name)}</h1><p class="stars">${rating(e.eatery_ID, e)}</p><p>${money(e.price_level)} · ${e.distance_from_rotunda} miles from the Rotunda</p></section><div class="section detail"><section><div class="panel"><h3>Top recommended dishes</h3>${
     Object.entries(recommendations)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
@@ -288,7 +288,7 @@ function restaurant(id) {
   </section>
   <aside class="panel">
     <h3>Restaurant information</h3>
-    <p>${esc(e.street_address)}, ${esc(e.city_address || 'Charlottesville')}</p>
+    <p>${esc(e.street_address)}, ${esc(e.city_address || 'Charlottesville')} ${esc(e.zip_address || '')}</p>
     <p>Hours: ${esc(e.hours_of_operation)}</p>
     <p>Phone: ${esc(e.phone || 'Unavailable')}</p>
 
@@ -303,7 +303,10 @@ function restaurant(id) {
     ${e.menu
       .map((m) => `
         <div class="menu-row">
-          <span>${esc(m.name)}${m.best ? ' ★' : ''}</span>
+          <div>
+            <strong>${esc(m.name)}${m.best ? ' ★' : ''}</strong>
+            ${m.description ? `<div class="muted">${esc(m.description)}</div>` : ''}
+          </div>
           <span>$${Number(m.price).toFixed(2)}</span>
         </div>
       `)
@@ -404,8 +407,7 @@ function reviewForm(e, mine) {
     <p>${esc(e.name)}</p>
     <form id="reviewForm">
     <label>Rating<select name="rating" required>${options(['1', '2', '3', '4', '5'], String(mine?.rating || 5))}</select></label>
-    <label>Comments<textarea name="comments" maxlength="1500">
-    ${esc(mine?.comments || '')}</textarea></label>
+    <label>Comments<textarea name="comments" maxlength="1500">${esc(mine?.comments || '')}</textarea></label>
     <label>Recommended items (menu selections)</label>
     ${e.menu.map((m) => `<label><input type="checkbox" name="item" value="${esc(m.name)}" 
     ${mine?.items?.includes(m.name) ? 'checked' : ''}> 
@@ -578,6 +580,13 @@ function auth(register = false, owner = false) {
   user = data.user.username;
   sessionStorage.setItem('hooeats.user', user);
 
+  try {
+    const revRes = await fetch('./API/reviews.php', { cache: 'no-store' });
+    if (revRes.ok) reviews = await revRes.json();
+  } catch (err) {
+    console.error(err);
+  }
+
   modal.close();
   render();
   toast(register ? 
@@ -600,14 +609,16 @@ function profile() {
     $('#signin').onclick = () => auth();
     return;
   }
-  app.innerHTML = `<h2>My profile</h2><div class="detail"><section class="panel"><h3>${esc(a.displayname)}</h3><p>${esc(a.email)}</p><form id="profileForm"><label>Display name<input name="displayname" value="${esc(a.displayname)}" maxlength="100" required></label><label>Phone number<input name="phone" value="${esc(a.phone)}" type="tel" maxlength="20"></label><button class="spaced">Save profile</button></form><button id="logout" class="outline spaced">Sign out</button></section><section class="panel"><h3>My reviews</h3>${
-    reviews
-      .filter((r) => r.reviewer === user)
-      .map(
-        (r) =>
-          `<a href="#restaurant/${r.eatery_ID}"><strong>${esc(byId(r.eatery_ID)?.name)}</strong>${reviewMarkup({ ...r, anonymity: false })}</a>`,
-      )
-      .join('') || '<p class="muted">No reviews yet.</p>'
+  app.innerHTML = `<h2>My profile</h2><div class="detail"><section class="panel"><h3>${esc(a.displayname)}</h3><p class="muted">@${esc(a.username)} · ${a.is_owner ? 'Restaurant Owner' : 'UVA Student'}</p><p>${esc(a.email)}</p><form id="profileForm"><label>Display name<input name="displayname" value="${esc(a.displayname)}" maxlength="100" required></label><label>Phone number<input name="phone" value="${esc(a.phone)}" type="tel" maxlength="20"></label><button class="spaced">Save profile</button></form><button id="logout" class="outline spaced">Sign out</button></section><section class="panel"><h3>My reviews</h3>${
+    a.is_owner
+      ? '<p class="muted">Owner accounts manage eateries instead of posting reviews. <a href="#owner" style="text-decoration:underline;">Go to Manage</a></p>'
+      : (reviews
+          .filter((r) => r.reviewer === user)
+          .map(
+            (r) =>
+              `<a href="#restaurant/${r.eatery_ID}"><strong>${esc(byId(r.eatery_ID)?.name)}</strong>${reviewMarkup({ ...r, anonymity: false })}</a>`,
+          )
+          .join('') || '<p class="muted">No reviews yet.</p>')
   }</section></div>`;
   $('#profileForm').onsubmit = async (ev) => {
     ev.preventDefault();
@@ -641,6 +652,8 @@ function profile() {
 async function logout() {
   try {
     await fetch('./API/logout.php', { method: 'POST' });
+    const revRes = await fetch('./API/reviews.php', { cache: 'no-store' });
+    if (revRes.ok) reviews = await revRes.json();
   } catch (err) {
     console.error(err);
   }
