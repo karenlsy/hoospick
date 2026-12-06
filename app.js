@@ -221,6 +221,8 @@ function restaurant(id) {
   }
   let mine = rv(e.eatery_ID).find((r) => r.reviewer === user),
     recommendations = {};
+  const isOwnRestaurant =
+  current()?.managed?.includes(e.eatery_ID) || false;
   rv(e.eatery_ID).forEach((r) =>
     (r.items || []).forEach(
       (x) => (recommendations[x] = (recommendations[x] || 0) + 1),
@@ -235,8 +237,88 @@ function restaurant(id) {
           `<div class="menu-row">${esc(x)} <span>${n} recommendations</span></div>`,
       )
       .join('') || '<p class="muted">No recommendations yet.</p>'
-  }</div><div class="panel section"><h3>My review</h3>${mine ? reviewMarkup({ ...mine, anonymity: false }) : '<p class="muted">Share your experience.</p>'}<button id="write">${mine ? 'Edit my review' : 'Write a review'}</button>${mine ? '<button id="delete" class="danger">Delete</button>' : ''}</div><div class="panel section"><h3>Student reviews</h3><div class="toolbar"><input id="reviewSearch" placeholder="Search reviews"><select id="reviewSort"><option value="new">Newest</option><option value="old">Oldest</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></select></div><div class="row"><label>Rating <select id="reviewRating"><option value="0">Any</option>${[1, 2, 3, 4, 5].map((n) => `<option>${n}</option>`)}</select></label><label>Since <input id="reviewDate" type="date"></label></div><div id="reviewList"></div></div></section><aside class="panel"><h3>Restaurant information</h3><p>${esc(e.street_address)}, Charlottesville</p><p>Hours: ${esc(e.hours_of_operation)}</p><p>Phone: ${esc(e.phone || 'Unavailable')}</p><div class="tags">${e.ways.map((w) => `<span class="tag">${esc(w)}</span>`).join('')}</div><h3>Menu</h3>${e.menu.map((m) => `<div class="menu-row"><span>${esc(m.name)}${m.best ? ' ★' : ''}</span><span>$${Number(m.price).toFixed(2)}</span></div>`).join('') || '<p class="muted">Menu unavailable in demo data.</p>'}</aside></div>`;
-  $('#write').onclick = () => (current() ? reviewForm(e, mine) : auth());
+    }</div>
+
+  <div class="panel section">
+    <h3>My review</h3>
+
+    ${mine ? reviewMarkup({ ...mine, anonymity: false }) : ''}
+
+    ${isOwnRestaurant
+      ? '<p class="muted">You cannot review your own restaurant.</p>'
+      : `
+        ${mine ? '' : '<p class="muted">Share your experience.</p>'}
+        <button id="write">
+          ${mine ? 'Edit my review' : 'Write a review'}
+        </button>
+      `
+    }
+
+    ${mine ? '<button id="delete" class="danger">Delete</button>' : ''}
+  </div>
+
+  <div class="panel section">
+    <h3>Student reviews</h3>
+
+    <div class="toolbar">
+      <input id="reviewSearch" placeholder="Search reviews">
+
+      <select id="reviewSort">
+        <option value="new">Newest</option>
+        <option value="old">Oldest</option>
+        <option value="high">Highest rated</option>
+        <option value="low">Lowest rated</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <label>
+        Rating
+        <select id="reviewRating">
+          <option value="0">Any</option>
+          ${[1, 2, 3, 4, 5]
+            .map((n) => `<option>${n}</option>`)
+            .join('')}
+        </select>
+      </label>
+
+      <label>
+        Since
+        <input id="reviewDate" type="date">
+      </label>
+    </div>
+
+    <div id="reviewList"></div>
+  </div>
+  </section>
+  <aside class="panel">
+    <h3>Restaurant information</h3>
+    <p>${esc(e.street_address)}, ${esc(e.city_address || 'Charlottesville')}</p>
+    <p>Hours: ${esc(e.hours_of_operation)}</p>
+    <p>Phone: ${esc(e.phone || 'Unavailable')}</p>
+
+    <div class="tags">
+      ${e.ways
+        .map((w) => `<span class="tag">${esc(w)}</span>`)
+        .join('')}
+    </div>
+
+    <h3>Menu</h3>
+
+    ${e.menu
+      .map((m) => `
+        <div class="menu-row">
+          <span>${esc(m.name)}${m.best ? ' ★' : ''}</span>
+          <span>$${Number(m.price).toFixed(2)}</span>
+        </div>
+      `)
+      .join('') || '<p class="muted">Menu unavailable.</p>'}
+  </aside>
+  </div>`;
+  if (!isOwnRestaurant) {
+    $('#write').onclick = () =>
+      current() ? reviewForm(e, mine) : auth();
+  }
   if (mine)
     $('#delete').onclick = async () => {
       if (!confirm('Delete your review?')) return;
@@ -797,6 +879,5 @@ async function initialize() {
     app.textContent = 'Unable to load data.';
   }
 }
-
 initialize();
 

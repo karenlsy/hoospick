@@ -32,7 +32,6 @@ if (($data['action'] ?? '') === 'delete') {
 
     try {
         $pdo->beginTransaction();
-
         $stmt = $pdo->prepare(
             "DELETE FROM RecommendedItem
             WHERE eatery_ID = ? AND reviewer = ?"
@@ -88,7 +87,25 @@ if (
 try {
 
     $pdo->beginTransaction();
+    // Prevent owners from reviewing their own restaurants
+    $stmt = $pdo->prepare(
+        "SELECT 1
+        FROM Manages
+        WHERE username = ?
+        AND eatery_ID = ?"
+    );
 
+    $stmt->execute([$reviewer, $eateryID]);
+
+    if ($stmt->fetchColumn()) {
+        $pdo->rollBack();
+
+        http_response_code(403);
+        echo json_encode([
+            'error' => 'You cannot review your own restaurant.'
+        ]);
+        exit;
+    }
     $stmt = $pdo->prepare(
             "INSERT INTO Review
             (eatery_ID, reviewer, rating, comments, anonymity, date)
