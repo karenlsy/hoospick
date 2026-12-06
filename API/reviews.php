@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/auth_helper.php';
 
 header('Content-Type: application/json; charset=utf-8');
 session_start();
@@ -87,14 +88,17 @@ if (
 try {
 
     $pdo->beginTransaction();
-    // Prevent owners from reviewing their own restaurants
-    $stmt = $pdo->prepare(
-        "SELECT 1
-        FROM Manages
-        WHERE username = ?
-        AND eatery_ID = ?"
-    );
+    // Only customer accounts can write reviews
+    $account = getUserPayload($pdo, $reviewer);
+    if (!$account || $account['is_owner']) {
+        $pdo->rollBack();
 
+        http_response_code(403);
+        echo json_encode([
+            'error' => 'Only customer accounts can write reviews.'
+        ]);
+        exit;
+    }
     $stmt->execute([$reviewer, $eateryID]);
 
     if ($stmt->fetchColumn()) {

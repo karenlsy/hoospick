@@ -221,8 +221,7 @@ function restaurant(id) {
   }
   let mine = rv(e.eatery_ID).find((r) => r.reviewer === user),
     recommendations = {};
-  const isOwnRestaurant =
-  current()?.managed?.includes(e.eatery_ID) || false;
+  const isOwner = current()?.is_owner || false;
   rv(e.eatery_ID).forEach((r) =>
     (r.items || []).forEach(
       (x) => (recommendations[x] = (recommendations[x] || 0) + 1),
@@ -241,11 +240,9 @@ function restaurant(id) {
 
   <div class="panel section">
     <h3>My review</h3>
-
     ${mine ? reviewMarkup({ ...mine, anonymity: false }) : ''}
-
-    ${isOwnRestaurant
-      ? '<p class="muted">You cannot review your own restaurant.</p>'
+    ${isOwner
+      ? '<p class="muted">Only customer accounts can write reviews.</p>'
       : `
         ${mine ? '' : '<p class="muted">Share your experience.</p>'}
         <button id="write">
@@ -253,10 +250,8 @@ function restaurant(id) {
         </button>
       `
     }
-
     ${mine ? '<button id="delete" class="danger">Delete</button>' : ''}
   </div>
-
   <div class="panel section">
     <h3>Student reviews</h3>
 
@@ -315,7 +310,7 @@ function restaurant(id) {
       .join('') || '<p class="muted">Menu unavailable.</p>'}
   </aside>
   </div>`;
-  if (!isOwnRestaurant) {
+  if (!isOwner) {
     $('#write').onclick = () =>
       current() ? reviewForm(e, mine) : auth();
   }
