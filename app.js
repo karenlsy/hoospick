@@ -573,74 +573,165 @@ async function logout() {
   render();
   toast('Signed out');
 }
-function owner() {
-  let a = current();
+async function ownerRequest(data = null) {
+  const response = await fetch('./API/owner.php', data === null
+    ? { cache: 'no-store' }
+    : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Owner request failed.');
+  return result;
+}
+async function owner() {
+  const a = current();
   if (!a) {
-    app.innerHTML =
-      '<div class="panel"><h2>Manage eateries</h2><p>Sign in to access the owner tools.</p><button id="signin">Sign in</button></div>';
+    app.innerHTML = '<div class="panel"><h2>Manage eateries</h2><p>Sign in to access the owner tools.</p><button id="signin">Sign in</button></div>';
     $('#signin').onclick = () => auth();
     return;
   }
   if (!a.is_owner) {
-    app.innerHTML =
-      '<div class="panel"><h2>Manage eateries</h2><p>Only restaurant owner accounts can manage eateries.</p></div>';
+    app.innerHTML = '<div class="panel"><h2>Manage eateries</h2><p>Only restaurant owner accounts can manage eateries.</p></div>';
     return;
   }
-  let managed = eateries.filter((e) => a.managed.includes(e.eatery_ID));
-  app.innerHTML = `<h2>Owner dashboard</h2><div class="notice">You can manage the demo restaurants you add.</div><div class="panel"><h3>Your managed restaurants</h3>${managed.map((e) => `<div class="menu-row"><a href="#restaurant/${e.eatery_ID}">${esc(e.name)}</a><button data-edit="${e.eatery_ID}">Edit / menu</button></div>`).join('') || '<p class="muted">No assigned restaurants.</p>'}<button class="spaced" id="newEatery">Add demo restaurant</button></div>`;
-  $('#newEatery').onclick = () => ownerForm();
-  document
-    .querySelectorAll('[data-edit]')
-    .forEach((b) => (b.onclick = () => ownerForm(byId(b.dataset.edit))));
-}
-function ownerForm(e) {
-  let a = current();
-  if (!a || (e && !a.managed.includes(e.eatery_ID))) return;
-  openModal(
-    `<h2>${e ? 'Edit' : 'Add demo'} eatery</h2><form id="ownerForm"><label>Name<input name="name" required value="${esc(e?.name || '')}"></label><label>Cuisine<input name="cuisine" required value="${esc(e?.type_of_cuisine || '')}"></label><label>Address<input name="address" required value="${esc(e?.street_address || '')}"></label><label>Hours<input name="hours" required value="${esc(e?.hours_of_operation || '')}"></label><label>Price tier<select name="price">${options(['1', '2', '3', '4'], String(e?.price_level || 2))}</select></label><label>Distance (mi)<input name="distance" type="number" min="0" step=".01" required value="${e?.distance_from_rotunda || 0}"></label>${['Dine-in', 'Pickup', 'Delivery'].map((w) => `<label><input type="checkbox" name="ways" value="${w}" ${e?.ways.includes(w) ? 'checked' : ''}> ${w}</label>`).join('')}<label>Menu (one per line: name | price | best seller yes/no)<textarea name="menu">${esc(e?.menu.map((m) => `${m.name} | ${m.price} | ${m.best ? 'yes' : 'no'}`).join('\n') || '')}</textarea></label><p class="error" id="ownerError"></p><button class="full spaced">Save eatery</button></form>`,
-  );
-  $('#ownerForm').onsubmit = (ev) => {
-    ev.preventDefault();
-    let f = new FormData(ev.target),
-      menu = [];
-    for (let line of String(f.get('menu'))
-      .split('\n')
-      .filter((x) => x.trim())) {
-      let [name, price, best] = line.split('|').map((x) => x.trim());
-      if (!name || !price || !Number.isFinite(+price) || +price < 0) {
-        $('#ownerError').textContent =
-          'Use name | price | yes/no for every menu item.';
-        return;
-      }
-      menu.push({ name, price: +price, best: best === 'yes' });
-    }
-    let id =
-      e?.eatery_ID ?? Math.max(0, ...eateries.map((x) => x.eatery_ID)) + 1;
-    let obj = {
-      eatery_ID: id,
-      name: f.get('name'),
-      type_of_cuisine: f.get('cuisine'),
-      street_address: f.get('address'),
-      phone: e?.phone || '',
-      hours_of_operation: f.get('hours'),
-      price_level: +f.get('price'),
-      distance_from_rotunda: +f.get('distance'),
-      ways: f.getAll('ways'),
-      menu,
-    };
-    if (e) eateries = eateries.map((x) => (x.eatery_ID === id ? obj : x));
-    else {
-      eateries.push(obj);
-      a.managed.push(id);
-      save('accounts', accounts);
-    }
-    save('eateries', eateries);
-    modal.close();
-    render();
-    toast('Restaurant saved');
-  };
+
+  app.innerHTML = '<p>Loading your restaurants...</p>';
+  try {
+    const managed = await ownerRequest();
+    if (location.hash !== '#owner' || current()?.username !== a.username) return;
+    app.innerHTML = `<h2>Owner dashboard</h2>
+      <div class="panel"><h3>Your managed restaurants</h3>
+      ${managed.map(e => `<div class="menu-row">
+        <a href="#restaurant/${e.eatery_ID}">${esc(e.name)}</a>
+        <button data-edit="${e.eatery_ID}">Edit restaurant</button>
+        <button data-menu="${e.eatery_ID}">Manage menu</button>
+      </div>`).join('') || '<p class="muted">No assigned restaurants.</p>'}
+      <button class="spaced" id="newEatery">Add restaurant</button></div>`;
+    $('#newEatery').onclick = () => ownerForm();
+    document.querySelectorAll('[data-edit]').forEach(b => {
+      b.onclick = () => ownerForm(managed.find(e => e.eatery_ID === Number(b.dataset.edit)));
+    });
+    document.querySelectorAll('[data-menu]').forEach(b => {
+      b.onclick = () => ownerMenu(managed.find(e => e.eatery_ID === Number(b.dataset.menu)));
+    });
+  } catch (error) {
+    if (location.hash === '#owner') app.innerHTML = `<p class="error">${esc(error.message)}</p>`;
+  }
 }
 
+function ownerForm(e) {
+  openModal(`<h2>${e ? 'Edit' : 'Add'} eatery</h2>
+    <form id="ownerForm">
+      <label>Name<input name="name" required maxlength="100" value="${esc(e?.name || '')}"></label>
+      <label>Cuisine<input name="cuisine" required maxlength="100" value="${esc(e?.type_of_cuisine || '')}"></label>
+      <label>Street address<input name="address" required maxlength="255" value="${esc(e?.street_address || '')}"></label>
+      <label>City<input name="city" required maxlength="100" value="${esc(e?.city_address || 'Charlottesville')}"></label>
+      <label>ZIP code<input name="zip" required maxlength="10" value="${esc(e?.zip_address || '')}"></label>
+      <label>Phone<input name="phone" maxlength="20" value="${esc(e?.phone_number || '')}"></label>
+      <label>Hours<input name="hours" required maxlength="255" value="${esc(e?.hours_of_operation || '')}"></label>
+      <label>Price tier<select name="price">${options(['1', '2', '3', '4'], String(e?.price_level || 2))}</select></label>
+      <label>Distance (mi)<input name="distance" type="number" min="0" max="9999.99" step=".01" required value="${e?.distance_from_rotunda ?? 0}"></label>
+      ${['Dine-in', 'Pickup', 'Delivery'].map(w => `<label><input type="checkbox" name="ways" value="${w}" ${e?.ways.includes(w) ? 'checked' : ''}> ${w}</label>`).join('')}
+      <p class="error" id="ownerError"></p>
+      <button class="full spaced">Save eatery</button>
+    </form>`);
+
+  $('#ownerForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const button = ev.target.querySelector('button');
+    button.disabled = true;
+    try {
+      await ownerRequest({
+        action: e ? 'update_eatery' : 'create_eatery',
+        eatery_ID: e?.eatery_ID,
+        name: f.get('name'),
+        type_of_cuisine: f.get('cuisine'),
+        street_address: f.get('address'),
+        city_address: f.get('city'),
+        zip_address: f.get('zip'),
+        phone_number: f.get('phone'),
+        hours_of_operation: f.get('hours'),
+        price_level: Number(f.get('price')),
+        distance_from_rotunda: Number(f.get('distance')),
+        ways: f.getAll('ways'),
+      });
+      modal.close();
+      toast('Restaurant saved');
+      await initialize();
+    } catch (error) {
+      $('#ownerError').textContent = error.message;
+      button.disabled = false;
+    }
+  };
+}
+function ownerMenu(e) {
+  openModal(`<h2>${esc(e.name)} — Menu</h2>
+    ${e.menu.map(m => `<div class="menu-row">
+      <span>${esc(m.name)} — $${Number(m.price).toFixed(2)} ${m.best ? ' · Best seller' : ''}</span>
+      <button data-item-edit="${m.menu_item_ID}">Edit</button>
+      <button class="danger" data-item-delete="${m.menu_item_ID}">Delete</button>
+    </div>`).join('') || '<p>No menu items yet.</p>'}
+    <p class="error" id="menuError"></p>
+    <button class="spaced" id="addItem">Add menu item</button>`);
+  $('#addItem').onclick = () => ownerMenuForm(e);
+  document.querySelectorAll('[data-item-edit]').forEach(b => {
+    b.onclick = () => ownerMenuForm(e, e.menu.find(m => m.menu_item_ID === Number(b.dataset.itemEdit)));
+  });
+  document.querySelectorAll('[data-item-delete]').forEach(b => {
+    b.onclick = async () => {
+      if (!confirm('Delete this menu item?')) return;
+      b.disabled = true;
+      try {
+        await ownerRequest({ action: 'delete_menu_item', eatery_ID: e.eatery_ID, menu_item_ID: Number(b.dataset.itemDelete) });
+        modal.close();
+        toast('Menu item deleted');
+        await initialize();
+      } catch (error) {
+        $('#menuError').textContent = error.message;
+        b.disabled = false;
+      }
+    };
+  });
+}
+
+function ownerMenuForm(e, m) {
+  modal.close();
+  openModal(`<h2>${m ? 'Edit' : 'Add'} menu item</h2>
+    <form id="menuForm">
+      <label>Name<input name="name" required maxlength="100" value="${esc(m?.name || '')}"></label>
+      <label>Price<input name="price" type="number" min="0" max="99999999.99" step=".01" required value="${m?.price ?? ''}"></label>
+      <label>Description<textarea name="description" maxlength="6000">${esc(m?.description || '')}</textarea></label>
+      <label><input name="best" type="checkbox" ${m?.best ? 'checked' : ''}> Best seller</label>
+      <p class="error" id="menuError"></p>
+      <button class="full spaced">Save menu item</button>
+    </form>`);
+  $('#menuForm').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = new FormData(ev.target);
+    const button = ev.target.querySelector('button');
+    button.disabled = true;
+    try {
+      await ownerRequest({
+        action: 'save_menu_item',
+        eatery_ID: e.eatery_ID,
+        menu_item_ID: m?.menu_item_ID,
+        name: f.get('name'),
+        price: Number(f.get('price')),
+        description: f.get('description'),
+        best: f.has('best'),
+      });
+      modal.close();
+      toast('Menu item saved');
+      await initialize();
+    } catch (error) {
+      $('#menuError').textContent = error.message;
+      button.disabled = false;
+    }
+  };
+}
 function render() {
   let [page, id] = (location.hash.slice(1) || 'home').split('/');
   document.querySelectorAll('nav a').forEach((link) => {
