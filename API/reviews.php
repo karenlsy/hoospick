@@ -99,17 +99,6 @@ try {
         ]);
         exit;
     }
-    $stmt->execute([$reviewer, $eateryID]);
-
-    if ($stmt->fetchColumn()) {
-        $pdo->rollBack();
-
-        http_response_code(403);
-        echo json_encode([
-            'error' => 'You cannot review your own restaurant.'
-        ]);
-        exit;
-    }
     $stmt = $pdo->prepare(
             "INSERT INTO Review
             (eatery_ID, reviewer, rating, comments, anonymity, date)
