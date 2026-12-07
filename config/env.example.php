@@ -3,7 +3,7 @@
 return [
     'DB_HOST' => '127.0.0.1',
     'DB_PORT' => '3306',
-    'DB_NAME' => 'hooeats',
-    'DB_USER' => 'root',
-    'DB_PASS' => 'cs4750',
+    'DB_NAME' => 'hoospick',
+    'DB_USER' => 'hooeats_app',
+    'DB_PASS' => 'cs4750_app',
 ];
