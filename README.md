@@ -18,7 +18,7 @@ Cloud SQL:
 2. Within newly created instance, navigate to Databases tab and create a new database named hoospick
 3. Navigate back to the Overview tab and import sql/tablessetup.sql within github.com/karenlsy/hoospick to set up and populate tables with example datasets.
 4. (Setting up the environment for Google Cloud Run later):
-Open Cloud Shell and run the queries in sql/security.sql and sql/storedprocedures.sql within github.com/karenlsy/hoospick
+Open Cloud Shell and run the queries in sql/storedprocedures.sql and sql/security.sql (in order) within github.com/karenlsy/hoospick
 
 Cloud Run:
 1. Navigate to Cloud Run > Overview and deploy a web service using Connect Repository
