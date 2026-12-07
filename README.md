@@ -2,6 +2,8 @@
 
 CS 4750 Database project — web app for UVA students to search, filter, sort, and review eateries around Grounds, and for restaurant owners to manage their eateries and menus.
 
+# Cloud Run URL: https://hooeats.cloud.run/
+
 ## Stack
 
 - **Frontend:** Vanilla HTML/CSS/JS (`index.html`, `style.css`, `app.js`)
@@ -28,8 +30,3 @@ CS 4750 Database project — web app for UVA students to search, filter, sort, a
    php -S localhost:8000
    ```
 3. Open [http://localhost:8000](http://localhost:8000).
-
-## TODO (remaining)
-
-- Integrate and test `GetEateryReviews` stored procedure in Cloud SQL and `API/reviews.php`.
-- Add final Cloud Run / Cloud SQL deployment steps and live URL notes for the final report.
