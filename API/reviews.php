@@ -202,7 +202,7 @@ try {
     
     // stored Cloud SQL procedure GetAllEateryReviews:
         // DELIMITER //
-        // CREATE PROCEDURE GetEateryReviews (
+        // CREATE PROCEDURE GetAllEateryReviews (
             // IN current_reviewer VARCHAR(50)
             // CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci
         // )
