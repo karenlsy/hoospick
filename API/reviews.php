@@ -200,19 +200,28 @@ try {
     
     // TODO: hook up GetEateryReviews stored procedure once created in Cloud SQL
     // retrieve all reviews
-    $sql = "SELECT eatery_ID,
-                   CASE WHEN anonymity = 1 AND reviewer <> ?
-                        THEN 'Anonymous'
-                        ELSE reviewer
-                   END AS reviewer,
-                   reviewer AS review_key,
-                   rating, comments, anonymity, date
-            FROM Review
-            ORDER BY date DESC";
+    
+    // stored Cloud SQL procedure GetAllEateryReviews:
+        // DELIMITER //
+        // CREATE PROCEDURE GetEateryReviews (IN current_reviewer VARCHAR(50))
+        // BEGIN
+            // SELECT eatery_ID,
+                // CASE WHEN anonymity = 1 AND reviewer <> current_reviewer
+                    // THEN 'Anonymous'
+                    // ELSE reviewer
+                // END AS reviewer,
+                // reviewer AS review_key,
+                // rating, comments, anonymity, date
+            // FROM Review
+            // ORDER BY date DESC;
+        // END //
+        // DELIMITER ;
+    $sql = "CALL GetAllEateryReviews(?)";
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute([$reviewer]);
     $reviews = $stmt->fetchAll();
+    $stmt->closeCursor();
 
     //retrieve recommended menu items
     $sql = "SELECT r.eatery_ID,
