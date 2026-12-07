@@ -202,7 +202,10 @@ try {
     
     // stored Cloud SQL procedure GetAllEateryReviews:
         // DELIMITER //
-        // CREATE PROCEDURE GetEateryReviews (IN current_reviewer VARCHAR(50))
+        // CREATE PROCEDURE GetEateryReviews (
+            // IN current_reviewer VARCHAR(50)
+            // CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci
+        // )
         // BEGIN
             // SELECT eatery_ID,
                 // CASE WHEN anonymity = 1 AND reviewer <> current_reviewer
