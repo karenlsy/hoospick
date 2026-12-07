@@ -15,11 +15,11 @@ CS 4750 Database project — web app for UVA students to search, filter, sort, a
 
 1. Load the 11 normalized tables into MySQL / Cloud SQL:
    ```sh
-   mysql -u root -p hooeats < schema.sql
+   mysql -u root -p hoospick < schema.sql
    ```
 2. Apply database-level privileges:
    ```sh
-   mysql -u root -p hooeats < sql/security.sql
+   mysql -u root -p hoospick < sql/security.sql
    ```
 
 ## Run locally
