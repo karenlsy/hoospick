@@ -1,5 +1,7 @@
 -- GetAllEateryReviews procedure stored in Cloud SQL database (called in reviews.php)
 
+USE hoospick;
+
 DELIMITER //
   CREATE PROCEDURE GetAllEateryReviews (
     current_reviewer VARCHAR(50)
