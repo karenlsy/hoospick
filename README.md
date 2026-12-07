@@ -23,13 +23,13 @@ Open Cloud Shell and run the queries in sql/security.sql and sql/storedprocedure
 Cloud Run:
 1. Navigate to Cloud Run > Overview and deploy a web service using Connect Repository
 2. Use Cloud Build and Set Up with Cloud Build
-   a. Set up source repository with repository provider as GitHub and the repository as karenlsy/hoospick (or a repository with the same files)
-   b. Set up build configuration with branch as ^main$ and build type as Dockerfile with source location /Dockerfile
+   1. Set up source repository with repository provider as GitHub and the repository as karenlsy/hoospick (or a repository with the same files)
+   2. Set up build configuration with branch as ^main$ and build type as Dockerfile with source location /Dockerfile
 3. Within the new Cloud Run service, navigate to the Containers tab and under Variables and Secrets, add the following variables:
-   a. Name: INSTANCE_CONNECTION_NAME, Value: hoospick:us-east4:hoospick (or the instance connection name of your Cloud SQL instance)
-   b. Name: DB_NAME, Value: hoospick (or the name of the database you created within your Cloud SQL instance)
-   c. Name: DB_USER, Value: hooeats_app (or the name of the user you created using sql/security.sql)
-   d. Name: DB_PASSWORD, Value: cs4750_app (or the password associated with the user you created using sql/security.sql)
+   1. Name: INSTANCE_CONNECTION_NAME, Value: hoospick:us-east4:hoospick (or the instance connection name of your Cloud SQL instance)
+   2. Name: DB_NAME, Value: hoospick (or the name of the database you created within your Cloud SQL instance)
+   3. Name: DB_USER, Value: hooeats_app (or the name of the user you created using sql/security.sql)
+   4. Name: DB_PASSWORD, Value: cs4750_app (or the password associated with the user you created using sql/security.sql)
 4. Also within the Containers tab, scroll down to Cloud SQL connections and add the connection of your Cloud SQL instance (e.g. hoospick:us-east4:hoospick)
 5. Redeploy changes. The deployed website should be accessible through the URL listed at the top of the page. 
 
