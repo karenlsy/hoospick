@@ -198,7 +198,6 @@ try {
     
     $reviewer = $_SESSION['username'] ?? '';
     
-    // TODO: hook up GetEateryReviews stored procedure once created in Cloud SQL
     // retrieve all reviews
     
     // stored Cloud SQL procedure GetAllEateryReviews:
